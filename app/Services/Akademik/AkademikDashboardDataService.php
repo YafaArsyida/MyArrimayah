@@ -2,15 +2,31 @@
 
 namespace App\Services\Akademik;
 
+use App\Http\Controllers\HelperController;
+use App\Models\Ekstrakurikuler;
+use App\Models\Jabatan;
+use App\Models\Kelas;
+use App\Models\MataPelajaran;
+use App\Models\Pegawai;
+use App\Models\PenempatanEkstrakurikuler;
+use App\Models\PenempatanSiswa;
+use App\Models\PenugasanGuru;
+use App\Models\PenugasanWaliKelas;
+
 /**
- * Sumber data sementara untuk Dashboard Akademik.
+ * Sumber data Dashboard Akademik.
  *
- * Seluruh angka pada service ini masih dummy dan diturunkan secara deterministik
- * dari kombinasi ID jenjang dan tahun ajar. Tujuannya agar komunikasi parameter
- * dapat diuji sebelum query database asli diimplementasikan.
+ * Seluruh angka diambil langsung dari database dan difilter berdasarkan
+ * jenjang serta tahun ajar yang dipilih. Hasil perhitungan di-cache per
+ * kombinasi parameter selama satu siklus request agar empat komponen Livewire
+ * tidak mengulang query yang sama.
  */
 class AkademikDashboardDataService
 {
+    private static ?array $cache = null;
+
+    private static ?string $cacheKey = null;
+
     public static function statistik($jenjangId = null, $tahunAjarId = null): array
     {
         $context = self::context($jenjangId, $tahunAjarId);
@@ -23,7 +39,7 @@ class AkademikDashboardDataService
             [
                 'label' => 'Total Siswa',
                 'value' => $context['total_siswa'],
-                'deskripsi' => 'Siswa aktif pada jenjang ini',
+                'deskripsi' => 'Siswa ditempatkan pada jenjang ini',
                 'icon' => 'mdi-account-school-outline',
                 'tone' => 'primary',
             ],
@@ -44,7 +60,7 @@ class AkademikDashboardDataService
             [
                 'label' => 'Mata Pelajaran',
                 'value' => $context['total_mapel'],
-                'deskripsi' => 'Mata pelajaran aktif',
+                'deskripsi' => 'Mata pelajaran pada jenjang ini',
                 'icon' => 'mdi-book-open-outline',
                 'tone' => 'info',
             ],
@@ -59,37 +75,9 @@ class AkademikDashboardDataService
             return ['labels' => [], 'values' => []];
         }
 
-        $labels = ['Rombel 1', 'Rombel 2', 'Rombel 3', 'Rombel 4', 'Rombel 5', 'Rombel 6'];
-        $total = $context['sudah_ditempatkan'];
-        $seed = $context['seed'];
-        $weights = [];
-        $totalWeight = 0;
-
-        foreach ($labels as $index => $label) {
-            $weight = 60 + (($seed + ($index * 17)) % 45);
-            $weights[] = $weight;
-            $totalWeight += $weight;
-        }
-
-        $values = [];
-        $allocated = 0;
-
-        foreach ($weights as $weight) {
-            $value = $totalWeight > 0 ? (int) floor($total * $weight / $totalWeight) : 0;
-            $values[] = $value;
-            $allocated += $value;
-        }
-
-        $leftover = $total - $allocated;
-        $count = count($values);
-
-        for ($index = 0; $index < $leftover; $index++) {
-            $values[$index % $count]++;
-        }
-
         return [
-            'labels' => $labels,
-            'values' => $values,
+            'labels' => $context['distribusi_labels'],
+            'values' => $context['distribusi_values'],
         ];
     }
 
@@ -101,25 +89,34 @@ class AkademikDashboardDataService
             return ['labels' => [], 'values' => [], 'colors' => [], 'details' => [], 'total' => 0];
         }
 
+        $palette = ['#0ab39c', '#f7b84b', '#405189', '#f06548', '#299cdb', '#6f42c1'];
+
+        $labels = [];
+        $values = [];
+        $colors = [];
+        $details = [];
+
+        foreach ($context['guru_status'] as $index => $row) {
+            $label = $row['status'] ?: 'Belum diisi';
+            $color = $palette[$index % count($palette)];
+
+            $labels[] = $label;
+            $values[] = (int) $row['total'];
+            $colors[] = $color;
+            $details[] = [
+                'label' => $label,
+                'value' => (int) $row['total'],
+                'tone' => 'success',
+                'color' => $color,
+            ];
+        }
+
         return [
-            'labels' => ['Guru Tetap', 'Guru Tidak Tetap'],
-            'values' => [$context['guru_tetap'], $context['guru_tidak_tetap']],
-            'colors' => ['#0ab39c', '#f7b84b'],
+            'labels' => $labels,
+            'values' => $values,
+            'colors' => $colors,
             'total' => $context['total_guru'],
-            'details' => [
-                [
-                    'label' => 'Guru Tetap',
-                    'value' => $context['guru_tetap'],
-                    'tone' => 'success',
-                    'color' => '#0ab39c',
-                ],
-                [
-                    'label' => 'Guru Tidak Tetap',
-                    'value' => $context['guru_tidak_tetap'],
-                    'tone' => 'warning',
-                    'color' => '#f7b84b',
-                ],
-            ],
+            'details' => $details,
         ];
     }
 
@@ -197,15 +194,15 @@ class AkademikDashboardDataService
         return [
             [
                 'label' => 'Siswa sudah ditempatkan',
-                'value' => number_format($context['sudah_ditempatkan'], 0, ',', '.'),
+                'value' => number_format($context['total_siswa'], 0, ',', '.'),
                 'icon' => 'mdi-account-check-outline',
                 'tone' => 'success',
             ],
             [
-                'label' => 'Siswa belum ditempatkan',
-                'value' => number_format($context['belum_ditempatkan'], 0, ',', '.'),
+                'label' => 'Kelas belum memiliki wali kelas',
+                'value' => number_format($context['wali_belum'], 0, ',', '.'),
                 'icon' => 'mdi-account-clock-outline',
-                'tone' => 'secondary',
+                'tone' => 'warning',
             ],
             [
                 'label' => 'Jadwal mengajar tersedia',
@@ -232,50 +229,139 @@ class AkademikDashboardDataService
             return [];
         }
 
-        $seed = ($jenjangId * 97) + ($tahunAjarId * 53);
+        $cacheKey = $jenjangId.'|'.$tahunAjarId;
 
-        $totalSiswa = 280 + ($seed % 220);
-        $belumDitempatkan = $seed % 7;
-        $sudahDitempatkan = $totalSiswa - $belumDitempatkan;
+        if (self::$cache !== null && self::$cacheKey === $cacheKey) {
+            return self::$cache;
+        }
 
-        $guruTetap = 18 + ($seed % 12);
-        $guruTidakTetap = 4 + ($seed % 8);
-        $totalGuru = $guruTetap + $guruTidakTetap;
+        $totalSiswa = PenempatanSiswa::query()
+            ->where('ms_jenjang_id', $jenjangId)
+            ->where('ms_tahun_ajar_id', $tahunAjarId)
+            ->distinct()
+            ->count('ms_siswa_id');
 
-        $totalKelas = 12 + ($seed % 8);
-        $totalMapel = 16 + ($seed % 10);
+        $kelasQuery = Kelas::query()
+            ->where('ms_jenjang_id', $jenjangId)
+            ->where('ms_tahun_ajar_id', $tahunAjarId);
 
-        $penugasanTotal = ($totalKelas * 3) + ($seed % 12);
-        $penugasanBelum = $seed % 9;
-        $penugasanTerjadwal = max($penugasanTotal - $penugasanBelum, 0);
+        $totalKelas = (clone $kelasQuery)->count();
 
-        $waliBelum = $seed % 4;
-        $waliSudah = max($totalKelas - $waliBelum, 0);
+        $distribusi = (clone $kelasQuery)
+            ->withCount(['ms_penempatan_siswa' => function ($query) use ($tahunAjarId) {
+                $query->where('ms_tahun_ajar_id', $tahunAjarId);
+            }])
+            ->orderBy('urutan')
+            ->orderBy('nama_kelas')
+            ->get(['ms_kelas_id', 'nama_kelas']);
 
-        $ekstraTotal = 6 + ($seed % 5);
-        $ekstraPeserta = 70 + ($seed % 140);
+        $guruQuery = self::guruQuery($jenjangId);
 
-        $mapelDenganPenugasan = max($totalMapel - ($seed % 4), 0);
+        $totalGuru = (clone $guruQuery)->count();
 
-        return [
-            'seed' => $seed,
-            'total_siswa' => $totalSiswa,
-            'sudah_ditempatkan' => $sudahDitempatkan,
-            'belum_ditempatkan' => $belumDitempatkan,
-            'guru_tetap' => $guruTetap,
-            'guru_tidak_tetap' => $guruTidakTetap,
-            'total_guru' => $totalGuru,
-            'total_kelas' => $totalKelas,
-            'total_mapel' => $totalMapel,
-            'penugasan_total' => $penugasanTotal,
-            'penugasan_terjadwal' => $penugasanTerjadwal,
-            'penugasan_belum' => $penugasanTotal - $penugasanTerjadwal,
+        $guruStatus = (clone $guruQuery)
+            ->select('status_kepegawaian')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('status_kepegawaian')
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($row) => [
+                'status' => $row->status_kepegawaian,
+                'total' => (int) $row->total,
+            ])
+            ->all();
+
+        $totalMapel = MataPelajaran::query()
+            ->where('ms_jenjang_id', $jenjangId)
+            ->count();
+
+        $penugasanQuery = PenugasanGuru::query()
+            ->where('ms_tahun_ajar_id', $tahunAjarId)
+            ->whereHas('ms_kelas', function ($query) use ($jenjangId, $tahunAjarId) {
+                $query->where('ms_jenjang_id', $jenjangId)
+                    ->where('ms_tahun_ajar_id', $tahunAjarId);
+            });
+
+        $penugasanTotal = (clone $penugasanQuery)->count();
+
+        $penugasanTerjadwal = (clone $penugasanQuery)
+            ->whereHas('jadwal_mengajar')
+            ->count();
+
+        $mapelDenganPenugasan = (clone $penugasanQuery)
+            ->whereNotNull('ms_mata_pelajaran_id')
+            ->distinct()
+            ->count('ms_mata_pelajaran_id');
+
+        $waliSudah = PenugasanWaliKelas::query()
+            ->where('ms_tahun_ajar_id', $tahunAjarId)
+            ->whereHas('ms_kelas', function ($query) use ($jenjangId, $tahunAjarId) {
+                $query->where('ms_jenjang_id', $jenjangId)
+                    ->where('ms_tahun_ajar_id', $tahunAjarId);
+            })
+            ->distinct()
+            ->count('ms_kelas_id');
+
+        $waliSudah = (int) min($waliSudah, $totalKelas);
+        $waliBelum = max($totalKelas - $waliSudah, 0);
+
+        $ekstrakurikulerQuery = Ekstrakurikuler::query()
+            ->where('ms_jenjang_id', $jenjangId)
+            ->where('ms_tahun_ajar_id', $tahunAjarId);
+
+        $ekstraTotal = (clone $ekstrakurikulerQuery)->count();
+
+        $ekstraIds = (clone $ekstrakurikulerQuery)->pluck('ms_ekstrakurikuler_id');
+
+        $ekstraPeserta = $ekstraIds->isEmpty()
+            ? 0
+            : PenempatanEkstrakurikuler::query()
+                ->whereIn('ms_ekstrakurikuler_id', $ekstraIds)
+                ->distinct()
+                ->count('ms_penempatan_siswa_id');
+
+        $context = [
+            'total_siswa' => (int) $totalSiswa,
+            'total_guru' => (int) $totalGuru,
+            'total_kelas' => (int) $totalKelas,
+            'total_mapel' => (int) $totalMapel,
+            'guru_status' => $guruStatus,
+            'penugasan_total' => (int) $penugasanTotal,
+            'penugasan_terjadwal' => (int) $penugasanTerjadwal,
+            'penugasan_belum' => max((int) $penugasanTotal - (int) $penugasanTerjadwal, 0),
             'wali_sudah' => $waliSudah,
-            'wali_belum' => $totalKelas - $waliSudah,
-            'ekstra_total' => $ekstraTotal,
-            'ekstra_peserta' => $ekstraPeserta,
-            'mapel_dengan_penugasan' => $mapelDenganPenugasan,
+            'wali_belum' => $waliBelum,
+            'ekstra_total' => (int) $ekstraTotal,
+            'ekstra_peserta' => (int) $ekstraPeserta,
+            'mapel_dengan_penugasan' => (int) $mapelDenganPenugasan,
+            'distribusi_labels' => $distribusi->pluck('nama_kelas')->all(),
+            'distribusi_values' => $distribusi->pluck('ms_penempatan_siswa_count')
+                ->map(fn ($value) => (int) $value)
+                ->all(),
         ];
+
+        self::$cacheKey = $cacheKey;
+        self::$cache = $context;
+
+        return $context;
+    }
+
+    private static function guruQuery(int $jenjangId)
+    {
+        $guruJabatanIds = Jabatan::query()
+            ->get()
+            ->filter(fn (Jabatan $jabatan) => HelperController::mapRoleDariJabatan($jabatan->ms_jabatan_id) === 'GURU')
+            ->modelKeys();
+
+        return Pegawai::query()
+            ->where('ms_jenjang_id', $jenjangId)
+            ->where(function ($query) use ($guruJabatanIds) {
+                $query->where('jenis_pegawai', 'GURU');
+
+                if ($guruJabatanIds) {
+                    $query->orWhereIn('ms_jabatan_id', $guruJabatanIds);
+                }
+            });
     }
 
     private static function percentage($value, $total): int

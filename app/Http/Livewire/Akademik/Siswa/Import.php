@@ -7,6 +7,7 @@ use Livewire\WithFileUploads;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Models\Kelas as KelasModel;
 
+use App\Exports\TemplateImportSiswa;
 use App\Imports\ImportSiswa;
 use App\Models\AktifitasPengguna;
 use App\Models\PenempatanSiswa;
@@ -34,6 +35,11 @@ class Import extends Component
         $this->selectedJenjang = $jenjang;
         $this->selectedTahunAjar = $tahunAjar;
         $this->newSiswaList = [];
+    }
+
+    public function downloadTemplate()
+    {
+        return Excel::download(new TemplateImportSiswa(), 'template_import_siswa.xlsx');
     }
 
     public function updatedFileImport()

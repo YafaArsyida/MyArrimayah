@@ -31,7 +31,7 @@ class ImportSiswa implements ToCollection, WithHeadingRow
         foreach ($rows as $row) {
             if (!empty($row['nama'])) {
                 $this->siswaCollection->push([
-                    'nama_siswa' => trim($row['nama']),
+                    'nama_siswa' => mb_strtoupper(trim($row['nama']), 'UTF-8'),
                     'telepon'    => HelperController::normalizePhoneNumber($row['telepon'] ?? null), // Normalisasi telepon
                 ]);
             }

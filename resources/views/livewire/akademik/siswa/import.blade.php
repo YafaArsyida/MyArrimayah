@@ -119,12 +119,12 @@
                                     <hr class="my-3">
 
                                     <div class="d-grid">
-                                        <a href="{{ url('storage/templates/template_import_siswa.xlsx') }}"
-                                            download
-                                            class="btn btn-success rounded-pill">
+                                        <button type="button"
+                                            class="btn btn-success rounded-pill"
+                                            wire:click="downloadTemplate">
                                             <i class="ri-file-excel-2-line me-1"></i>
                                             Download Template
-                                        </a>
+                                        </button>
                                     </div>
                                 </div>
                             </div>

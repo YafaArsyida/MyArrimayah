@@ -122,8 +122,7 @@
                         </div>
                         <h3 class="h6 fw-bold mb-2">Tujuan Kegiatan</h3>
                         <p class="gtk-section-text mb-0">
-                            Gelar Tutur Karya menjadi wadah penyampaian hasil perkembangan belajar siswa
-                            kepada orang tua/wali bersama guru kelas.
+                            Melalui kegiatan Gelar Tutur Karya, KB IT, TK IT & SD Islam Al Hidayah menghadirkan inovasi penyerahan rapor yang berpusat pada siswa (student-centered). Dimana kami memberikan kesempatan kepada anak untuk menyampaikan perkembangan belajarnya kepada orang tua.
                         </p>
                     </div>
                 </div>
@@ -135,9 +134,11 @@
                         </div>
                         <h3 class="h6 fw-bold mb-2">Cara Memilih Jadwal</h3>
                         <ol class="gtk-step-list mb-0">
-                            <li>Pilih jenjang/kelas atau cari siswa.</li>
-                            <li>Pilih siswa yang jadwalnya ingin dikelola.</li>
-                            <li>Pilih sesi pertemuan yang tersedia.</li>
+                            <li>Pilih jenjang, kelas, dan cari nama siswa</li>
+                            <li>Klik <strong>pilih</strong> di sebelah kanan nama siswa</li>
+                            <li>Klik menu <strong>pilih jadwal</strong></li>
+                            <li>Pilih jadwal yang tersedia</li>
+                            <li>Konfirmasi pilihan</li>
                         </ol>
                     </div>
                 </div>
@@ -157,7 +158,7 @@
                             @endif
                             <div class="mt-1">
                                 <i class="ri-customer-service-2-line me-1"></i>
-                                Hubungi panitia {{ config('app.name') }} jika membutuhkan bantuan.
+                                Hubungi admin sekolah masing masing jika membutuhkan bantuan.
                             </div>
                         </div>
                     </div>

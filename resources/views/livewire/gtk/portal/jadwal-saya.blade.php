@@ -184,11 +184,7 @@
                         <ul class="list-unstyled mb-0 fs-13">
                             <li class="d-flex gap-2 mb-3">
                                 <i class="ri-time-line text-primary fs-16"></i>
-                                <span>Hadir 10 menit sebelum sesi dimulai di ruang presentasi.</span>
-                            </li>
-                            <li class="d-flex gap-2 mb-3">
-                                <i class="ri-file-text-line text-primary fs-16"></i>
-                                <span>Membawa karya tulis dan materi presentasi.</span>
+                                <span>Hadir 10 menit sebelum sesi dimulai.</span>
                             </li>
                             <li class="d-flex gap-2 mb-3">
                                 <i class="ri-shirt-line text-primary fs-16"></i>
